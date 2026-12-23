@@ -16,6 +16,10 @@ def clean_db_url(url):
         u="postgresql://"+u[len("postgres://"):]
     return u
 
+
+def hash_pw(pw):
+    return hashlib.sha256(("qaskly::"+(pw or "")).encode()).hexdigest()
+
 def get_conn_neon():
     import psycopg2, psycopg2.extras
     conn = psycopg2.connect(clean_db_url(DATABASE_URL), sslmode="require")
@@ -28,7 +32,7 @@ def init_db():
             cur.execute("""
             CREATE TABLE IF NOT EXISTS q_users(
               id SERIAL PRIMARY KEY, username TEXT UNIQUE NOT NULL,
-              created_at TIMESTAMPTZ DEFAULT now(), is_owner BOOLEAN DEFAULT false
+              created_at TIMESTAMPTZ DEFAULT now(), is_owner BOOLEAN DEFAULT false, password_hash TEXT DEFAULT ''
             );
             CREATE TABLE IF NOT EXISTS q_walls(
               id SERIAL PRIMARY KEY, slug TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
@@ -57,6 +61,13 @@ def init_db():
               UNIQUE(question_id,target,emoji,username)
             );
             """)
+            cur.execute("ALTER TABLE q_users ADD COLUMN IF NOT EXISTS password_hash TEXT DEFAULT ''")
+            
+            # v2: eliminar cuentas existentes sin contraseña (petición del dueño 2026-12-23)
+            _chk = cur.execute("SELECT value FROM q_settings WHERE key='v2_passwords_reset'").fetchone()
+            if not _chk:
+                cur.execute("DELETE FROM q_users")
+                cur.execute("INSERT INTO q_settings(key,value) VALUES('v2_passwords_reset','1') ON CONFLICT(key) DO NOTHING")
             cur.execute("INSERT INTO q_walls(slug,name,is_private,created_by) VALUES('principal','Principal',false,'system') ON CONFLICT(slug) DO NOTHING")
             cur.execute("INSERT INTO q_settings(key,value) VALUES('show_brand','1') ON CONFLICT(key) DO NOTHING")
             cur.execute("INSERT INTO q_settings(key,value) VALUES('owner_sees_identity','1') ON CONFLICT(key) DO NOTHING")
@@ -65,17 +76,27 @@ def init_db():
             print("Neon init failed, fallback sqlite:", e)
     conn=sqlite3.connect(DB_PATH); cur=conn.cursor()
     cur.executescript("""
-    CREATE TABLE IF NOT EXISTS q_users(id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP, is_owner INTEGER DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS q_users(id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP, is_owner INTEGER DEFAULT 0, password_hash TEXT DEFAULT '');
     CREATE TABLE IF NOT EXISTS q_walls(id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT UNIQUE NOT NULL, name TEXT NOT NULL, is_private INTEGER DEFAULT 0, created_by TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
     CREATE TABLE IF NOT EXISTS q_questions(id INTEGER PRIMARY KEY AUTOINCREMENT, wall_id INTEGER, username TEXT, is_public INTEGER DEFAULT 0, text TEXT NOT NULL, answer TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
     CREATE TABLE IF NOT EXISTS q_chats(id INTEGER PRIMARY KEY AUTOINCREMENT, user_a TEXT, user_b TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE(user_a,user_b));
     CREATE TABLE IF NOT EXISTS q_messages(id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER, sender TEXT, show_identity INTEGER DEFAULT 0, text TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
     CREATE TABLE IF NOT EXISTS q_settings(key TEXT PRIMARY KEY, value TEXT);
     CREATE TABLE IF NOT EXISTS q_reactions(id INTEGER PRIMARY KEY AUTOINCREMENT, question_id INTEGER NOT NULL, target TEXT NOT NULL, emoji TEXT NOT NULL, username TEXT NOT NULL, UNIQUE(question_id,target,emoji,username));
+
     INSERT OR IGNORE INTO q_walls(slug,name,is_private,created_by) VALUES('principal','Principal',0,'system');
     INSERT OR IGNORE INTO q_settings VALUES('show_brand','1');
     INSERT OR IGNORE INTO q_settings VALUES('owner_sees_identity','1');
     """)
+    try:
+        cols=[r[1] for r in cur.execute("PRAGMA table_info(q_users)").fetchall()]
+        if "password_hash" not in cols:
+            cur.execute("ALTER TABLE q_users ADD COLUMN password_hash TEXT DEFAULT ''")
+    except Exception: pass
+    _ex = cur.execute("SELECT value FROM q_settings WHERE key='v2_passwords_reset'").fetchone()
+    if not _ex:
+        cur.execute("DELETE FROM q_users")
+        cur.execute("INSERT OR IGNORE INTO q_settings VALUES('v2_passwords_reset','1')")
     conn.commit(); conn.close()
 
 def rows(sql, params=(), one=False):
@@ -180,7 +201,7 @@ class H(BaseHTTPRequestHandler):
                     return self.send_json(msgs)
                 if p.path=="/api/me":
                     uname=q.get("username",[""])[0]
-                    u=rows(f"SELECT * FROM q_users WHERE username={ph()}",(uname,),one=True)
+                    u=rows(f"SELECT username,is_owner,created_at FROM q_users WHERE username={ph()}",(uname,),one=True)
                     return self.send_json(u or {"exists":False})
             except Exception as e:
                 return self.send_json({"error":str(e)},500)
@@ -204,15 +225,24 @@ class H(BaseHTTPRequestHandler):
         try:
             if p.path=="/api/register":
                 uname=(body.get("username") or "").strip().lower()
+                pw=(body.get("password") or "")
                 if not uname: return self.send_json({"error":"pon un usuario"},400)
+                if len(pw)<4: return self.send_json({"error":"contraseña mínimo 4 letras"},400)
                 existing=rows(f"SELECT * FROM q_users WHERE username={ph()}",(uname,),one=True)
-                if existing: return self.send_json(existing)
+                if existing: return self.send_json({"error":"ese usuario ya existe, inicia sesión"},409)
                 count=rows("SELECT COUNT(*) c FROM q_users",one=True)
                 is_owner_raw=1 if (count and count.get("c",0)==0) else 0
                 is_owner=(True if is_owner_raw else False) if DATABASE_URL else is_owner_raw
-                rows(f"INSERT INTO q_users(username,is_owner) VALUES({ph()},{ph()})",(uname,is_owner))
-                u=rows(f"SELECT * FROM q_users WHERE username={ph()}",(uname,),one=True)
-                return self.send_json(u)
+                rows(f"INSERT INTO q_users(username,is_owner,password_hash) VALUES({ph()},{ph()},{ph()})",(uname,is_owner,hash_pw(pw)))
+                u=rows(f"SELECT username,is_owner FROM q_users WHERE username={ph()}",(uname,),one=True)
+                return self.send_json(u or {"username":uname,"is_owner":bool(is_owner_raw)})
+            if p.path=="/api/login":
+                uname=(body.get("username") or "").strip().lower()
+                pw=(body.get("password") or "")
+                u=rows(f"SELECT username,is_owner,password_hash FROM q_users WHERE username={ph()}",(uname,),one=True)
+                if not u: return self.send_json({"error":"usuario no existe"},404)
+                if (u.get("password_hash") or "") != hash_pw(pw): return self.send_json({"error":"contraseña incorrecta"},401)
+                return self.send_json({"username":u["username"],"is_owner":u.get("is_owner")})
             if p.path=="/api/walls":
                 slug=(body.get("slug") or "").strip().lower().replace(" ","-")
                 name=(body.get("name") or slug).strip()

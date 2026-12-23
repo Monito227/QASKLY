@@ -21,40 +21,46 @@ label{display:block;font-size:14px;margin-top:8px}
 .chatmsg{background:#0e1710;border:1px solid #233b2a;border-radius:12px;padding:10px;margin:8px 0}
 .reactBtn{background:#16241a;color:#eaffef;border:1px solid #274233;width:auto;padding:6px 10px;border-radius:999px;margin:2px}
 .tabs{display:flex;gap:6px;flex-wrap:wrap}.tab{flex:1;width:auto}
+.tab.on{background:#1db954;color:#041507;border-color:#1db954}
+.tab:not(.on){background:#16241a;color:#bfffd2}
+.danger{background:#3a1414;color:#ffb3b3;border:1px solid #7a2b2b;width:auto;padding:8px 12px}
 </style></head><body><div class="wrap">
 <div class="logo">QASKLY</div>
-<p class="sub">Preguntas anónimas o con usuario. Toca un nombre para chatear en privado.</p>
+<p class="sub">Preguntas anónimas o con usuario.</p>
 
-<!-- SESION -->
+<!-- SESION: desaparece al entrar -->
 <div class="card" id="authCard">
   <div class="tabs">
-    <button id="tabLogin" class="tab" onclick="mostrarLogin()">Iniciar sesión</button>
-    <button id="tabReg" class="tab ghost" onclick="mostrarRegistro()">Crear cuenta</button>
+    <button id="tabLogin" class="tab on" onclick="mostrarLogin()">Iniciar sesión</button>
+    <button id="tabReg" class="tab" onclick="mostrarRegistro()">Crear cuenta</button>
   </div>
   <div id="loginBox">
-    <input id="loginUser" placeholder="Usuario">
-    <input id="loginPass" type="password" placeholder="Contraseña">
+    <input id="loginUser" placeholder="Usuario" autocomplete="username">
+    <input id="loginPass" type="password" placeholder="Contraseña" autocomplete="current-password">
+    <label><input type="checkbox" id="rememberLogin" style="width:auto"> Recordar cuenta</label>
     <button onclick="iniciarSesion()">Entrar</button>
   </div>
   <div id="regBox" class="hidden">
-    <input id="regUser" placeholder="Elige tu usuario (ej. said123)">
-    <input id="regPass" type="password" placeholder="Contraseña (mínimo 4 letras)">
+    <input id="regUser" placeholder="Usuario" autocomplete="username">
+    <input id="regPass" type="password" placeholder="Contraseña" autocomplete="new-password">
+    <label><input type="checkbox" id="rememberReg" style="width:auto"> Recordar cuenta</label>
     <button onclick="crearCuenta()">Crear cuenta</button>
-    <p class="small">La primera cuenta creada es automáticamente el DUEÑO 👑</p>
+    <p class="small">La primera cuenta creada es el DUEÑO 👑</p>
   </div>
   <p class="err" id="authErr"></p>
-  <p class="small" id="meInfo"></p>
-  <button id="logoutBtn" class="ghost hidden" onclick="cerrarSesion()">Cerrar sesión</button>
 </div>
 
-<!-- NAV -->
 <div id="mainBox" class="hidden">
   <div class="card">
-    <div class="tabs">
-      <button class="tab" onclick="ir('muro')">Muro</button>
-      <button class="tab ghost" onclick="ir('murales')">Ver murales</button>
-      <button class="tab ghost" onclick="ir('crearMuro')">Crear mural</button>
-      <button class="tab ghost" onclick="ir('chats')">Chats</button>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <b id="meInfo"></b>
+      <button class="ghost" onclick="cerrarSesion()">Cerrar sesión</button>
+    </div>
+    <div class="tabs" style="margin-top:10px">
+      <button id="navMuro" class="tab on" onclick="ir('muro')">Muro</button>
+      <button id="navMurales" class="tab" onclick="ir('murales')">Ver murales</button>
+      <button id="navCrear" class="tab" onclick="ir('crearMuro')">Crear mural</button>
+      <button id="navChats" class="tab" onclick="ir('chats')">Chats</button>
     </div>
   </div>
 
@@ -62,17 +68,17 @@ label{display:block;font-size:14px;margin-top:8px}
     <div class="card">
       <b id="wallTitle">Mural principal</b>
       <textarea id="qtext" rows="3" placeholder="Escribe tu pregunta..."></textarea>
-      <label><input type="checkbox" id="qPublic" style="width:auto"> Publicarla con mi usuario (si lo desmarcas: Anónimo)</label>
+      <label><input type="checkbox" id="qPublic" style="width:auto"> Publicarla con mi usuario</label>
       <button onclick="preguntar()">Preguntar</button><p class="err" id="qErr"></p>
     </div>
     <div id="qs">Cargando…</div>
   </div>
 
-  <div id="secMurales" class="hidden"><div class="card"><b>Tus murales</b><div id="walls"></div><p class="small">Toca un mural para entrar. Comparte el link con ?muro=…</p></div></div>
+  <div id="secMurales" class="hidden"><div class="card"><b>Murales</b><div id="walls"></div></div></div>
 
   <div id="secCrearMuro" class="hidden"><div class="card"><b>Crear mural</b>
-    <input id="newWallName" placeholder="Nombre: Salon 3A">
-    <label><input type="checkbox" id="wallPriv" style="width:auto"> Privado (solo con link)</label>
+    <input id="newWallName" placeholder="Nombre del mural">
+    <label><input type="checkbox" id="wallPriv" style="width:auto"> Privado</label>
     <button onclick="crearMuro()">Crear mural</button>
   </div></div>
 
@@ -80,7 +86,7 @@ label{display:block;font-size:14px;margin-top:8px}
     <div class="card">
       <b>Chat privado</b>
       <p class="small" id="chatWith">Toca un Anónimo o usuario en una pregunta.</p>
-      <label><input type="checkbox" id="chatShowId" style="width:auto"> Mostrar mi identidad en este chat (para los 2)</label>
+      <label><input type="checkbox" id="chatShowId" style="width:auto"> Mostrar mi identidad en este chat</label>
       <div id="chatMsgs"></div>
       <textarea id="chatText" rows="2" placeholder="Mensaje privado..."></textarea>
       <button onclick="enviarChat()">Enviar</button>
@@ -94,6 +100,7 @@ label{display:block;font-size:14px;margin-top:8px}
     <button class="ghost" onclick="verAutores()">Registro de autores</button>
     <button class="ghost" onclick="verChatsUsuarios()" style="margin-top:8px">Ver chats de usuarios</button>
     <div id="adminChats"></div><div id="autores"></div>
+    <p class="small">En cada pregunta tienes: Responder · Borrar respuesta · Borrar pregunta. En Murales: borrar mural.</p>
   </div>
 </div>
 </div>
@@ -104,9 +111,12 @@ let IS_OWNER=false, SHOW_BRAND=true, WALL='principal', CHAT_ID=null;
 const $=id=>document.getElementById(id);
 function muroDeUrl(){ const m=new URLSearchParams(location.search).get('muro'); if(m) WALL=m; }
 async function api(path,opts={}){ const r=await fetch(path,{headers:{'Content-Type':'application/json'},...opts}); return r.json().catch(()=>({})); }
-function mostrarLogin(){ $('loginBox').classList.remove('hidden'); $('regBox').classList.add('hidden'); $('tabLogin').classList.remove('ghost'); $('tabReg').classList.add('ghost'); }
-function mostrarRegistro(){ $('regBox').classList.remove('hidden'); $('loginBox').classList.add('hidden'); $('tabReg').classList.remove('ghost'); $('tabLogin').classList.add('ghost'); }
+function mostrarLogin(){ $('loginBox').classList.remove('hidden'); $('regBox').classList.add('hidden'); $('tabLogin').classList.add('on'); $('tabReg').classList.remove('on'); }
+function mostrarRegistro(){ $('regBox').classList.remove('hidden'); $('loginBox').classList.add('hidden'); $('tabReg').classList.add('on'); $('tabLogin').classList.remove('on'); }
 function ir(sec){
+  const map={muro:'navMuro',murales:'navMurales',crearMuro:'navCrear',chats:'navChats'};
+  Object.values(map).forEach(id=>$(id).classList.remove('on'));
+  $(map[sec]).classList.add('on');
   ['Muro','Murales','CrearMuro','Chats'].forEach(s=>$('sec'+s).classList.toggle('hidden', s.toLowerCase()!==sec));
   if(sec==='murales') cargarWalls();
 }
@@ -116,7 +126,18 @@ async function cargarSettings(){
 }
 async function cargarWalls(){
   const ws=await api('/api/walls'); const box=$('walls'); box.innerHTML='';
-  (ws||[]).forEach(w=>{ const b=document.createElement('button'); b.className='pill ghost'+(w.slug===WALL?' active':''); b.textContent=w.name+(w.is_private?' 🔒':''); b.onclick=()=>{WALL=w.slug; history.replaceState({},'','?muro='+WALL); cargarTodo(); ir('muro');}; box.appendChild(b); });
+  (ws||[]).forEach(w=>{
+    const wrap=document.createElement('div'); wrap.style.display='flex'; wrap.style.gap='6px'; wrap.style.alignItems='center'; wrap.style.margin='4px 0';
+    const b=document.createElement('button'); b.className='pill'+(w.slug===WALL?' active':''); b.style.flex='1'; b.textContent=w.name+(w.is_private?' 🔒':'');
+    b.onclick=()=>{WALL=w.slug; history.replaceState({},'','?muro='+WALL); cargarTodo(); ir('muro');};
+    wrap.appendChild(b);
+    if(IS_OWNER && w.slug!=='principal'){
+      const del=document.createElement('button'); del.className='danger'; del.textContent='Borrar';
+      del.onclick=async()=>{ if(confirm('¿Borrar mural "'+w.name+'" y todas sus preguntas?')){ await api('/api/admin/delete-wall',{method:'POST',body:JSON.stringify({slug:w.slug,owner:ME})}); cargarTodo(); } };
+      wrap.appendChild(del);
+    }
+    box.appendChild(wrap);
+  });
 }
 function reactHtml(kind,counts,qid){
   return ['❤️','😂','🔥','👍'].map(e=>`<button class="reactBtn" onclick="reaccionar(${qid},'${kind}','${e}')">${e} ${(counts&&counts[e])||0}</button>`).join('');
@@ -142,9 +163,10 @@ async function cargarPreguntas(){
     let html=nameHtml+` <span class="small">${fmtFecha(q.created_at)}</span><div style="margin-top:6px">${escapeHtml(q.text)}</div><div>${reactHtml('pregunta',q.reactions,q.id)}</div>`;
     if(q.answer){
       html+=(SHOW_BRAND?`<div class="zaynx">✨ ZAYNX ✨</div>`:'')+`<div style="margin-top:2px"><b>Respuesta:</b> ${escapeHtml(q.answer)}</div><div>${reactHtml('respuesta',q.answer_reactions,q.id)}</div>`;
+      if(IS_OWNER) html+=`<button class="danger" onclick="borrarRespuesta(${q.id})">Borrar respuesta</button>`;
     }
     if(IS_OWNER){
-      html+=`<div style="display:flex;gap:6px;margin-top:8px"><input id="ans-${q.id}" placeholder="Tu respuesta..." style="flex:1"><button style="width:auto" onclick="responder(${q.id})">Responder</button></div>`;
+      html+=`<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><input id="ans-${q.id}" placeholder="Tu respuesta..." style="flex:1;min-width:160px"><button style="width:auto" onclick="responder(${q.id})">Responder</button><button class="danger" onclick="borrarPregunta(${q.id})">Borrar pregunta</button></div>`;
     }
     div.innerHTML=html; box.appendChild(div);
   });
@@ -153,22 +175,28 @@ async function cargarTodo(){
   muroDeUrl();
   if(ME){
     const me=await api('/api/me?username='+encodeURIComponent(ME));
-    IS_OWNER=!!me.is_owner;
+    if(me && me.username){ IS_OWNER=!!me.is_owner; }
+    else if(me && me.exists===false){ /* cuenta borrada en limpieza: forzar login */ ME=''; localStorage.removeItem('qaskly_user'); localStorage.removeItem('qaskly_remember'); }
   }
-  $('mainBox').classList.toggle('hidden',!ME);
-  $('loginBox').classList.toggle('hidden',!!ME); $('regBox').classList.add('hidden');
-  $('logoutBtn').classList.toggle('hidden',!ME);
-  $('meInfo').textContent= ME ? (ME+(IS_OWNER?' 👑 DUEÑO':'')) : '';
-  $('ownerPanel').classList.toggle('hidden',!(ME&&IS_OWNER));
-  if(!ME) return;
+  const logged=!!ME;
+  $('authCard').classList.toggle('hidden',logged);
+  $('mainBox').classList.toggle('hidden',!logged);
+  $('meInfo').textContent= logged ? (ME+(IS_OWNER?' 👑 DUEÑO':'')) : '';
+  $('ownerPanel').classList.toggle('hidden',!(logged&&IS_OWNER));
+  if(!logged) return;
   await Promise.all([cargarSettings(),cargarWalls(),cargarPreguntas()]);
 }
 function escapeHtml(s){ return (s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function guardarSesion(u,recordar){
+  ME=u; localStorage.setItem('qaskly_user',u);
+  if(recordar){ localStorage.setItem('qaskly_remember','1'); }
+  else { localStorage.removeItem('qaskly_remember'); }
+}
 async function crearCuenta(){
   const u=$('regUser').value.trim().toLowerCase(), pw=$('regPass').value;
   const r=await api('/api/register',{method:'POST',body:JSON.stringify({username:u,password:pw})});
   if(r.error){ $('authErr').textContent=r.error; return; }
-  ME=u; localStorage.setItem('qaskly_user',u); IS_OWNER=!!r.is_owner; $('authErr').textContent='';
+  guardarSesion(u,$('rememberReg').checked); IS_OWNER=!!r.is_owner; $('authErr').textContent='';
   WALL='principal'; history.replaceState({},'','?muro=principal');
   await cargarTodo(); ir('muro');
 }
@@ -176,10 +204,10 @@ async function iniciarSesion(){
   const u=$('loginUser').value.trim().toLowerCase(), pw=$('loginPass').value;
   const r=await api('/api/login',{method:'POST',body:JSON.stringify({username:u,password:pw})});
   if(r.error){ $('authErr').textContent=r.error; return; }
-  ME=u; localStorage.setItem('qaskly_user',u); IS_OWNER=!!r.is_owner; $('authErr').textContent='';
+  guardarSesion(u,$('rememberLogin').checked); IS_OWNER=!!r.is_owner; $('authErr').textContent='';
   await cargarTodo(); ir('muro');
 }
-function cerrarSesion(){ ME=''; localStorage.removeItem('qaskly_user'); IS_OWNER=false; cargarTodo(); }
+function cerrarSesion(){ ME=''; IS_OWNER=false; localStorage.removeItem('qaskly_user'); localStorage.removeItem('qaskly_remember'); cargarTodo(); }
 async function crearMuro(){
   if(!ME) return;
   const name=$('newWallName').value.trim(); if(!name) return;
@@ -196,6 +224,14 @@ async function preguntar(){
 async function responder(id){
   const ans=document.getElementById('ans-'+id).value;
   await api('/api/answer',{method:'POST',body:JSON.stringify({id,answer:ans,owner:ME})}); cargarPreguntas();
+}
+async function borrarPregunta(id){
+  if(!confirm('¿Borrar esta pregunta?')) return;
+  await api('/api/admin/delete-question',{method:'POST',body:JSON.stringify({id,owner:ME})}); cargarPreguntas();
+}
+async function borrarRespuesta(id){
+  if(!confirm('¿Borrar la respuesta?')) return;
+  await api('/api/admin/delete-answer',{method:'POST',body:JSON.stringify({id,owner:ME})}); cargarPreguntas();
 }
 async function guardarSettings(){
   if(!IS_OWNER) return;
@@ -216,8 +252,12 @@ async function verChatsUsuarios(){
   if(!chats.length){box.innerHTML='<p class="small">Todavía no hay chats.</p>';return;}
   box.innerHTML='<h3>Chats de usuarios</h3>'+chats.map(c=>{
     const msgs=(c.messages||[]).map(m=>`<div><b>${escapeHtml(m.sender)}</b> <span class="small">${fmtFecha(m.created_at)}</span><br>${escapeHtml(m.text)}</div><hr style="border-color:#1f3527">`).join('')||'<span class="small">Sin mensajes</span>';
-    return `<details class="chatmsg"><summary><b>${escapeHtml(c.user_a)} ↔ ${escapeHtml(c.user_b)}</b> — ${escapeHtml((c.last||'').slice(0,70))}</summary><div style="margin-top:8px">${msgs}</div></details>`;
+    return `<details class="chatmsg"><summary><b>${escapeHtml(c.user_a)} ↔ ${escapeHtml(c.user_b)}</b> — ${escapeHtml((c.last||'').slice(0,70))}</summary><div style="margin-top:8px">${msgs}</div><button class="danger" onclick="borrarChat(${c.id})">Borrar chat</button></details>`;
   }).join('');
+}
+async function borrarChat(cid){
+  if(!confirm('¿Borrar este chat completo?')) return;
+  await api('/api/admin/delete-chat',{method:'POST',body:JSON.stringify({chat_id:cid,owner:ME})}); verChatsUsuarios();
 }
 async function abrirChatPorPregunta(qid){
   ir('chats');
@@ -243,5 +283,6 @@ async function enviarChat(){
   await api('/api/chat/send',{method:'POST',body:JSON.stringify({chat_id:CHAT_ID,sender:ME,show_identity:$('chatShowId').checked,text:txt})});
   $('chatText').value=''; cargarChat();
 }
+// Auto-login si marcó "Recordar cuenta" (u ya guardó sesión): ME ya trae el usuario guardado
 cargarTodo();
 </script></body></html>

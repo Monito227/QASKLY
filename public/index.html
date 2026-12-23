@@ -1,1 +1,197 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QASKLY</title><meta name="theme-color" content="#0b0f0c">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;background:#090d0a;color:#eaffef;min-height:100vh}
+a{color:#7CFF9B}
+.wrap{max-width:720px;margin:0 auto;padding:18px 14px 40px}
+.logo{font-size:42px;font-weight:900;letter-spacing:.06em;text-align:center;background:linear-gradient(90deg,#b6ff5e,#2eff8f);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{text-align:center;color:#9db8a6;margin:2px 0 18px}
+.card{background:#101711;border:1px solid #1f3527;border-radius:16px;padding:16px;margin:12px 0}
+input,textarea,select{width:100%;padding:13px;border-radius:12px;border:1px solid #274233;background:#0b100c;color:#eaffef;margin:6px 0}
+button{background:#1db954;color:#041507;border:0;padding:13px 16px;border-radius:12px;font-weight:800;cursor:pointer;width:100%}
+button.ghost{background:#16241a;color:#bfffd2;border:1px solid #274233}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+.pill{display:inline-block;padding:7px 12px;border:1px solid #274233;border-radius:999px;background:#101711;color:#dfffe9;cursor:pointer;margin:3px}
+.pill.active{background:#1db954;color:#041507;font-weight:800}
+.q{background:#0e1710;border:1px solid #1f3527;border-radius:14px;padding:12px;margin:10px 0}
+.name{font-weight:800;color:#7CFF9B;cursor:pointer}
+.anon{color:#ffd76a;font-weight:800;cursor:pointer}
+.zaynx{display:inline-block;margin-top:8px;font-weight:900;letter-spacing:.08em;background:linear-gradient(90deg,#fff3b0,#ffd700,#b8860b,#ffd700);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:0 0 18px rgba(255,215,0,.35)}
+.small{color:#8aa693;font-size:12px}.err{color:#ff9a9a}.ok{color:#7CFF9B}
+label{display:block;font-size:14px;margin-top:8px}
+.hidden{display:none}
+.chatmsg{background:#0e1710;border:1px solid #233b2a;border-radius:12px;padding:10px;margin:8px 0}
+.reacts{margin-top:8px}.reactBtn{background:#16241a;color:#eaffef;border:1px solid #274233;width:auto;padding:7px 10px;border-radius:999px;margin:2px;width:auto}
+</style></head><body><div class="wrap">
+<div class="logo">QASKLY</div><p class="sub">Pregunta anónimo o con usuario. Toca un Anónimo o nombre para chatear en privado.</p>
 
+<div class="card" id="loginCard">
+  <b>Tu usuario (sin contraseña)</b>
+  <input id="uname" placeholder="ej. eldiablo123">
+  <label><input type="checkbox" id="mePublic" style="width:auto"> Mostrar mi usuario públicamente al preguntar</label>
+  <button onclick="entrar()">Entrar / Crear usuario</button>
+  <p class="small" id="meInfo"></p><p class="err" id="loginErr"></p>
+</div>
+
+<div class="card">
+  <b>Muros</b><div id="walls"></div>
+  <div class="row"><input id="newWallName" placeholder="Nombre muro: Salon 3A"><label style="flex:0 0 auto"><input type="checkbox" id="wallPriv" style="width:auto"> Privado</label><button class="ghost" style="flex:0 0 120px" onclick="crearMuro()">+ Crear muro</button></div>
+  <p class="small">Link de muro: agrega <b>?muro=salon-3a</b> al final de la URL. (Ejemplo local: ?muro=principal)</p>
+</div>
+
+<div class="card">
+  <b id="wallTitle">Muro: Principal</b>
+  <textarea id="qtext" rows="3" placeholder="Escribe tu pregunta..."></textarea>
+  <label><input type="checkbox" id="qPublic" style="width:auto"> Publicar con mi usuario (si lo desmarcas sales como Anónimo)</label>
+  <button onclick="preguntar()">Preguntar</button><p class="err" id="qErr"></p>
+</div>
+
+<div id="ownerPanel" class="card hidden">
+  <b>Panel del dueño 👑</b>
+  <label><input type="checkbox" id="setBrand" onchange="guardarSettings()"> Mostrar mi marca ZAYNX dorada al responder</label>
+  <label><input type="checkbox" id="setSeesId" onchange="guardarSettings()"> Ver identidad en Registro de autores (por seguridad)</label>
+  <button class="ghost" onclick="verAutores()">Ver Registro de autores</button>
+  <button class="ghost" onclick="verChatsUsuarios()" style="margin-top:8px">Ver chats de usuarios</button>
+  <div id="adminChats"></div>
+  <div id="autores"></div>
+  <p class="small">Para responder, usa “Responder” en cada pregunta.</p>
+</div>
+
+<div class="card"><b>Preguntas</b><div id="qs">Cargando…</div></div>
+
+<div class="card" id="chatCard">
+  <b>Chat privado</b>
+  <p class="small" id="chatWith">Toca “Anónimo” o un usuario en una pregunta para chatear.</p>
+  <label><input type="checkbox" id="chatShowId" style="width:auto"> Mostrar mi identidad en este chat (para los 2)</label>
+  <div id="chatMsgs"></div>
+  <textarea id="chatText" rows="2" placeholder="Escribe tu mensaje privado..."></textarea>
+  <button onclick="enviarChat()">Enviar chat</button>
+</div>
+
+<div class="card"><b>Estado</b><p id="status" class="small">Listo.</p></div>
+</div>
+
+<script>
+let ME = localStorage.getItem('qaskly_user')||'';
+let IS_OWNER=false, SHOW_BRAND=true, WALL='principal', CHAT_ID=null, CHAT_PEER='';
+const $=id=>document.getElementById(id);
+function muroDeUrl(){ const m=new URLSearchParams(location.search).get('muro'); if(m) WALL=m; }
+async function api(path,opts={}){ const r=await fetch(path,{headers:{'Content-Type':'application/json'},...opts}); return r.json().catch(()=>({})); }
+async function cargarSettings(){
+  const s=await api('/api/settings'); SHOW_BRAND = s.show_brand!=='0';
+  $('setSeesId').checked = s.owner_sees_identity!=='0'; $('setBrand').checked = SHOW_BRAND;
+}
+async function cargarWalls(){
+  const ws=await api('/api/walls'); const box=$('walls'); box.innerHTML='';
+  (ws||[]).forEach(w=>{ const b=document.createElement('button'); b.className='pill ghost'+(w.slug===WALL?' active':''); b.textContent=w.name+(w.is_private?' 🔒':''); b.onclick=()=>{WALL=w.slug; history.replaceState({},'', '?muro='+WALL); cargarTodo();}; box.appendChild(b); });
+}
+
+function reactHtml(kind,counts,qid){
+  const emojis=['❤️','😂','🔥','👍'];
+  return emojis.map(e=>`<button class="reactBtn" onclick="reaccionar(${qid},'${kind}','${e}')">${e} <span>${(counts&&counts[e])||0}</span></button>`).join('');
+}
+async function reaccionar(qid,target,emoji){
+  if(!ME){ alert('Primero entra con tu usuario'); return; }
+  await api('/api/react',{method:'POST',body:JSON.stringify({question_id:qid,target:target,emoji:emoji,username:ME})});
+  cargarTodo();
+}
+async function verChatsUsuarios(){
+  const box=$('adminChats');
+  const r=await api('/api/admin/chats?owner='+encodeURIComponent(ME));
+  if(r.error){box.innerHTML='<p class="err">'+r.error+'</p>';return;}
+  const chats=r.chats||[];
+  if(!chats.length){box.innerHTML='<p class="small">Todavía no hay chats privados.</p>';return;}
+  box.innerHTML='<h3>Chats de usuarios (nombres reales)</h3>'+chats.map(c=>{
+    const titulo=escapeHtml(c.user_a)+' ↔ '+escapeHtml(c.user_b);
+    const msgs=(c.messages||[]).map(m=>`<div><b>${escapeHtml(m.sender)}</b> <span class="small">${m.created_at||''}</span><br>${escapeHtml(m.text)}</div><hr style="border-color:#1f3527">`).join('')||'<span class="small">Sin mensajes</span>';
+    return `<details class="chatmsg"><summary><b>${titulo}</b> — ${escapeHtml((c.last||'').slice(0,80))}</summary><div style="margin-top:8px">${msgs}</div></details>`;
+  }).join('');
+}
+
+async function cargarTodo(){
+  muroDeUrl(); await cargarWalls();
+  if(ME){ const me=await api('/api/me?username='+encodeURIComponent(ME)); IS_OWNER=!!me.is_owner; $('ownerPanel').classList.toggle('hidden',!IS_OWNER);
+    $('meInfo').textContent = ME + (IS_OWNER?' 👑 DUEÑO (primera cuenta)':''); }
+  await cargarSettings();
+  const data=await api('/api/questions?wall='+encodeURIComponent(WALL));
+  $('wallTitle').textContent='Muro: '+((data.wall&&data.wall.name)||WALL);
+  const box=$('qs'); box.innerHTML='';
+  const qs=data.questions||[];
+  if(!qs.length) box.innerHTML='<p class="small">Todavía no hay preguntas.</p>';
+  qs.forEach(q=>{
+    const div=document.createElement('div'); div.className='q';
+    const nameHtml = q.is_public ? `<span class="name" onclick="abrirChat('${q.username}')">${q.username}</span>` : `<span class="anon" onclick="abrirChatPorPregunta(${q.id})">Anónimo</span>`;
+    div.innerHTML = nameHtml+` <span class="small">${q.created_at||''}</span><div style="margin-top:6px">${escapeHtml(q.text)}</div><div class="reacts">${reactHtml('pregunta',q.reactions,q.id)}</div>` +
+      (q.answer?`<div style="margin-top:8px"><b>Respuesta:</b> ${escapeHtml(q.answer)}</div><div class="reacts">${reactHtml('respuesta',q.answer_reactions,q.id)}</div>`+(SHOW_BRAND?`<div class="zaynx">✨ ZAYNX ✨</div>`:''):'') +
+      (IS_OWNER?`<div class="row" style="margin-top:8px"><input id="ans-${q.id}" placeholder="Respuesta del dueño..."><button style="flex:0 0 110px" onclick="responder(${q.id})">Responder</button></div>`:'');
+    box.appendChild(div);
+  });
+}
+function escapeHtml(s){ return (s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+async function entrar(){
+  const u=$('uname').value.trim().toLowerCase(); if(!u){$('loginErr').textContent='Escribe un usuario';return;}
+  const r=await api('/api/register',{method:'POST',body:JSON.stringify({username:u})});
+  if(r.error){$('loginErr').textContent=r.error;return;}
+  ME=u; localStorage.setItem('qaskly_user',u); IS_OWNER=!!r.is_owner;
+  $('loginErr').textContent=''; $('status').textContent='Hola '+u+(IS_OWNER?' 👑 eres DUEÑO (primera cuenta)':'');
+  cargarTodo();
+}
+async function crearMuro(){
+  if(!ME) return alert('Primero entra con tu usuario');
+  const name=$('newWallName').value.trim(); if(!name) return;
+  const slug=name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  await api('/api/walls',{method:'POST',body:JSON.stringify({slug,name,is_private:$('wallPriv').checked,created_by:ME})});
+  WALL=slug; location.search='?muro='+slug;
+}
+async function preguntar(){
+  if(!ME) return $('qErr').textContent='Primero crea tu usuario arriba';
+  const txt=$('qtext').value.trim(); if(!txt) return $('qErr').textContent='Escribe algo';
+  const r=await api('/api/questions',{method:'POST',body:JSON.stringify({wall:WALL,username:ME,is_public:$('qPublic').checked,text:txt})});
+  if(r.error) $('qErr').textContent=r.error; else { $('qtext').value=''; $('qErr').textContent=''; $('status').textContent='Pregunta enviada'; cargarTodo(); }
+}
+async function responder(id){
+  const ans=document.getElementById('ans-'+id).value;
+  await api('/api/answer',{method:'POST',body:JSON.stringify({id,answer:ans,owner:ME})}); cargarTodo();
+}
+async function guardarSettings(){
+  if(!IS_OWNER) return;
+  await api('/api/settings',{method:'POST',body:JSON.stringify({owner:ME,show_brand:$('setBrand').checked,owner_sees_identity:$('setSeesId').checked})});
+  SHOW_BRAND=$('setBrand').checked; $('status').textContent='Configuración guardada'; cargarTodo();
+}
+async function verAutores(){
+  const r=await api('/api/admin/authors?owner='+encodeURIComponent(ME));
+  const box=$('autores');
+  if(r.error){box.innerHTML='<p class="err">'+r.error+'</p>';return;}
+  if(!r.owner_sees_identity){box.innerHTML='<p class="small">Tienes apagado “Ver identidad”. Ni tú ves quién fue.</p>';return;}
+  box.innerHTML=(r.questions||[]).map(q=>`<div class="chatmsg"><b>${escapeHtml(q.username||'')}</b> · ${q.is_public?'Público':'Anónimo'} · ${escapeHtml(q.wall_name||'')} · ${q.created_at||''}<br>${escapeHtml(q.text)}<br><button class="ghost" onclick="abrirChat('${q.username}')">Chatear</button></div>`).join('')||'<p class="small">Sin preguntas.</p>';
+}
+async function abrirChatPorPregunta(qid){
+  // En esta v1 el front pide abrir chat con el autor via lista de autores solo si eres dueño;
+  // si no eres dueño, para anónimos se abre chat usando el endpoint de autores del dueño? No: se usa el username guardado tras llamada ligera.
+  // Simplificación honesta: si no eres dueño, el anónimo abre chat genérico usando el id como etiqueta y el servidor asocia por pregunta al enviar? 
+  // Para que funcione para todos, pedimos al servidor abrir por pregunta:
+  const r=await api('/api/chat/open-by-question',{method:'POST',body:JSON.stringify({question_id:qid,me:ME})}).catch(()=>({}));
+  if(r && r.id){ CHAT_ID=r.id; CHAT_PEER=r.peer||''; $('chatWith').textContent='Chat privado con: '+(r.peer_public||'Anónimo'); cargarChat(); document.getElementById('chatCard').scrollIntoView({behavior:'smooth'}); return; }
+  $('chatWith').textContent='Entra primero con tu usuario y luego toca de nuevo.';
+}
+async function abrirChat(peer){
+  if(!ME){ $('chatWith').textContent='Primero entra con tu usuario arriba.'; return; }
+  peer=(peer||'').toLowerCase(); if(!peer||peer===ME) return;
+  const r=await api('/api/chat/open',{method:'POST',body:JSON.stringify({a:ME,b:peer})});
+  if(r && r.id){ CHAT_ID=r.id; CHAT_PEER=peer; $('chatWith').textContent='Chat privado con: '+peer; cargarChat(); document.getElementById('chatCard').scrollIntoView({behavior:'smooth'}); }
+}
+async function cargarChat(){
+  if(!CHAT_ID) return;
+  const msgs=await api('/api/chat/messages?chat_id='+CHAT_ID+'&me='+encodeURIComponent(ME));
+  $('chatMsgs').innerHTML=(msgs||[]).map(m=>`<div class="chatmsg"><b>${escapeHtml(m.display_sender||m.sender)}</b> <span class="small">${m.created_at||''}</span><div>${escapeHtml(m.text)}</div></div>`).join('');
+}
+async function enviarChat(){
+  if(!CHAT_ID) return $('chatWith').textContent='Abre un chat tocando un Anónimo o usuario.';
+  const txt=$('chatText').value.trim(); if(!txt) return;
+  await api('/api/chat/send',{method:'POST',body:JSON.stringify({chat_id:CHAT_ID,sender:ME,show_identity:$('chatShowId').checked,text:txt})});
+  $('chatText').value=''; cargarChat();
+}
+if(ME) $('uname').value=ME;
+muroDeUrl(); cargarTodo();
+</script></body></html>

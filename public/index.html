@@ -61,6 +61,7 @@ label{display:block;font-size:14px;margin-top:8px}
       <button id="navMurales" class="tab" onclick="ir('murales')">Ver murales</button>
       <button id="navCrear" class="tab" onclick="ir('crearMuro')">Crear mural</button>
       <button id="navChats" class="tab" onclick="ir('chats')">Chats</button>
+      <button id="navAdmin" class="tab hidden" onclick="ir('admin')">Admin 👑</button>
     </div>
   </div>
 
@@ -93,15 +94,15 @@ label{display:block;font-size:14px;margin-top:8px}
     </div>
   </div>
 
-  <div id="ownerPanel" class="card hidden">
+  <div id="secAdmin" class="hidden"><div class="card" id="ownerPanel">
     <b>Panel del dueño 👑</b>
     <label><input type="checkbox" id="setBrand" onchange="guardarSettings()"> Mostrar ZAYNX dorada al responder</label>
     <label><input type="checkbox" id="setSeesId" onchange="guardarSettings()"> Ver identidad en Registro de autores</label>
     <button class="ghost" onclick="verAutores()">Registro de autores</button>
     <button class="ghost" onclick="verChatsUsuarios()" style="margin-top:8px">Ver chats de usuarios</button>
     <div id="adminChats"></div><div id="autores"></div>
-    <p class="small">En cada pregunta tienes: Responder · Borrar respuesta · Borrar pregunta. En Murales: borrar mural.</p>
-  </div>
+    <p class="small">En cada pregunta: Responder · Borrar respuesta · Borrar pregunta. En Murales: borrar mural.</p>
+  </div></div>
 </div>
 </div>
 
@@ -114,11 +115,12 @@ async function api(path,opts={}){ const r=await fetch(path,{headers:{'Content-Ty
 function mostrarLogin(){ $('loginBox').classList.remove('hidden'); $('regBox').classList.add('hidden'); $('tabLogin').classList.add('on'); $('tabReg').classList.remove('on'); }
 function mostrarRegistro(){ $('regBox').classList.remove('hidden'); $('loginBox').classList.add('hidden'); $('tabReg').classList.add('on'); $('tabLogin').classList.remove('on'); }
 function ir(sec){
-  const map={muro:'navMuro',murales:'navMurales',crearMuro:'navCrear',chats:'navChats'};
+  const map={muro:'navMuro',murales:'navMurales',crearMuro:'navCrear',chats:'navChats',admin:'navAdmin'};
   Object.values(map).forEach(id=>$(id).classList.remove('on'));
   $(map[sec]).classList.add('on');
-  ['Muro','Murales','CrearMuro','Chats'].forEach(s=>$('sec'+s).classList.toggle('hidden', s.toLowerCase()!==sec));
+  ['Muro','Murales','CrearMuro','Chats','Admin'].forEach(s=>{ const el=$('sec'+s); if(el) el.classList.toggle('hidden', s.toLowerCase()!==sec); });
   if(sec==='murales') cargarWalls();
+  window.scrollTo({top:0,behavior:'smooth'});
 }
 async function cargarSettings(){
   const s=await api('/api/settings'); SHOW_BRAND=s.show_brand!=='0';
@@ -182,7 +184,8 @@ async function cargarTodo(){
   $('authCard').classList.toggle('hidden',logged);
   $('mainBox').classList.toggle('hidden',!logged);
   $('meInfo').textContent= logged ? (ME+(IS_OWNER?' 👑 DUEÑO':'')) : '';
-  $('ownerPanel').classList.toggle('hidden',!(logged&&IS_OWNER));
+  $('navAdmin').classList.toggle('hidden',!(logged&&IS_OWNER));
+  if(!IS_OWNER){ const sa=$('secAdmin'); if(sa) sa.classList.add('hidden'); }
   if(!logged) return;
   await Promise.all([cargarSettings(),cargarWalls(),cargarPreguntas()]);
 }

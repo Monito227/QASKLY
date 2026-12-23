@@ -208,20 +208,22 @@ class H(BaseHTTPRequestHandler):
                 existing=rows(f"SELECT * FROM q_users WHERE username={ph()}",(uname,),one=True)
                 if existing: return self.send_json(existing)
                 count=rows("SELECT COUNT(*) c FROM q_users",one=True)
-                is_owner=1 if (count and count.get("c",0)==0) else 0
+                is_owner_raw=1 if (count and count.get("c",0)==0) else 0
+                is_owner=(True if is_owner_raw else False) if DATABASE_URL else is_owner_raw
                 rows(f"INSERT INTO q_users(username,is_owner) VALUES({ph()},{ph()})",(uname,is_owner))
                 u=rows(f"SELECT * FROM q_users WHERE username={ph()}",(uname,),one=True)
                 return self.send_json(u)
             if p.path=="/api/walls":
                 slug=(body.get("slug") or "").strip().lower().replace(" ","-")
                 name=(body.get("name") or slug).strip()
-                priv=norm_bool(body.get("is_private"))
+                priv_raw=norm_bool(body.get("is_private"))
+                priv=(True if priv_raw else False) if DATABASE_URL else priv_raw
                 by=(body.get("created_by") or "").strip().lower()
                 if not slug: return self.send_json({"error":"pon nombre"},400)
                 rows(f"INSERT INTO q_walls(slug,name,is_private,created_by) VALUES({ph()},{ph()},{ph()},{ph()}) ON CONFLICT(slug) DO NOTHING",(slug,name,priv,by)) if DATABASE_URL else rows(f"INSERT OR IGNORE INTO q_walls(slug,name,is_private,created_by) VALUES({ph()},{ph()},{ph()},{ph()})",(slug,name,priv,by))
                 return self.send_json(rows(f"SELECT * FROM q_walls WHERE slug={ph()}",(slug,),one=True))
             if p.path=="/api/questions":
-                wall_slug=body.get("wall","principal"); uname=(body.get("username") or "").strip().lower(); pub=norm_bool(body.get("is_public")); txt=(body.get("text") or "").strip()
+                wall_slug=body.get("wall","principal"); uname=(body.get("username") or "").strip().lower(); pub_raw=norm_bool(body.get("is_public")); pub=(True if pub_raw else False) if DATABASE_URL else pub_raw; txt=(body.get("text") or "").strip()
                 if not txt: return self.send_json({"error":"escribe la pregunta"},400)
                 w=rows(f"SELECT * FROM q_walls WHERE slug={ph()}",(wall_slug,),one=True)
                 if not w: return self.send_json({"error":"muro no existe"},404)
@@ -279,7 +281,7 @@ class H(BaseHTTPRequestHandler):
                 ch=rows(f"SELECT * FROM q_chats WHERE user_a={ph()} AND user_b={ph()}",(x,y),one=True)
                 return self.send_json(ch)
             if p.path=="/api/chat/send":
-                cid=int(body.get("chat_id",0)); sender=(body.get("sender") or "").strip().lower(); txt=(body.get("text") or "").strip(); show=norm_bool(body.get("show_identity"))
+                cid=int(body.get("chat_id",0)); sender=(body.get("sender") or "").strip().lower(); txt=(body.get("text") or "").strip(); show_raw=norm_bool(body.get("show_identity")); show=(True if show_raw else False) if DATABASE_URL else show_raw
                 if not txt: return self.send_json({"error":"escribe algo"},400)
                 rows(f"INSERT INTO q_messages(chat_id,sender,show_identity,text) VALUES({ph()},{ph()},{ph()},{ph()})",(cid,sender,show,txt))
                 return self.send_json({"ok":True})

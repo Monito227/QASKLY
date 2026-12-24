@@ -131,11 +131,16 @@ class H(BaseHTTPRequestHandler):
                 if p.path=="/api/questions":
                     wall=(q.get("wall",["principal"])[0])
                     s=rows(f"SELECT * FROM q_settings WHERE key={ph()}",("show_brand",),one=True)
+                    _owner_req=(q.get("owner",[""])[0] or "").strip().lower()
+                    _see_row=rows(f"SELECT * FROM q_settings WHERE key={ph()}",("owner_sees_identity",),one=True)
+                    _owner_sees = is_owner_check(_owner_req) and bool(_see_row) and _see_row.get("value")=="1"
                     w=rows(f"SELECT * FROM q_walls WHERE slug={ph()}",(wall,),one=True)
                     if not w: return self.send_json({"error":"muro no existe"},404)
                     qs=rows(f"SELECT q.id,q.wall_id,q.username,q.is_public,q.text,q.answer,q.created_at FROM q_questions q WHERE q.wall_id={ph()} ORDER BY q.id DESC",(w["id"],))
                     for x in qs:
-                        x["display_name"]= x["username"] if x.get("is_public") else "Anónimo"
+                        _revealed = bool(_owner_sees and not x.get("is_public") and x.get("username"))
+                        x["display_name"]= x["username"] if (x.get("is_public") or _revealed) else "Anónimo"
+                        x["revealed"]=_revealed
                         x["show_brand"]=(s or {}).get("value","1")=="1"
                         x["reactions"]={}; x["answer_reactions"]={}
                     try:

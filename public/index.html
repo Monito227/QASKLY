@@ -97,11 +97,10 @@ label{display:block;font-size:14px;margin-top:8px}
   <div id="secAdmin" class="hidden"><div class="card" id="ownerPanel">
     <b>Panel del dueño 👑</b>
     <label><input type="checkbox" id="setBrand" onchange="guardarSettings()"> Mostrar ZAYNX dorada al responder</label>
-    <label><input type="checkbox" id="setSeesId" onchange="guardarSettings()"> Ver identidad en Registro de autores</label>
-    <button class="ghost" onclick="verAutores()">Registro de autores</button>
+    <label><input type="checkbox" id="setSeesId" onchange="guardarSettings()"> Ver usuarios: en el Muro, "Anónimo" se cambia por su usuario (solo tú lo ves)</label>
     <button class="ghost" onclick="verChatsUsuarios()" style="margin-top:8px">Ver chats de usuarios</button>
-    <div id="adminChats"></div><div id="autores"></div>
-    <p class="small">En cada pregunta: Responder · Borrar respuesta · Borrar pregunta. En Murales: borrar mural.</p>
+    <div id="adminChats"></div>
+    <p class="small">Sin registro duplicado: con "Ver usuarios" activado, en el Muro verás el usuario real en vez de Anónimo. En cada pregunta: Responder · Borrar respuesta · Borrar pregunta.</p>
   </div></div>
 </div>
 </div>
@@ -116,9 +115,10 @@ function mostrarLogin(){ $('loginBox').classList.remove('hidden'); $('regBox').c
 function mostrarRegistro(){ $('regBox').classList.remove('hidden'); $('loginBox').classList.add('hidden'); $('tabReg').classList.add('on'); $('tabLogin').classList.remove('on'); }
 function ir(sec){
   const map={muro:'navMuro',murales:'navMurales',crearMuro:'navCrear',chats:'navChats',admin:'navAdmin'};
-  Object.values(map).forEach(id=>$(id).classList.remove('on'));
-  $(map[sec]).classList.add('on');
-  ['Muro','Murales','CrearMuro','Chats','Admin'].forEach(s=>{ const el=$('sec'+s); if(el) el.classList.toggle('hidden', s.toLowerCase()!==sec); });
+  const secs={muro:'secMuro',murales:'secMurales',crearMuro:'secCrearMuro',chats:'secChats',admin:'secAdmin'};
+  Object.values(map).forEach(id=>{ if($(id)) $(id).classList.remove('on'); });
+  if(map[sec]&&$(map[sec])) $(map[sec]).classList.add('on');
+  Object.keys(secs).forEach(k=>{ const el=$(secs[k]); if(el) el.classList.toggle('hidden', k!==sec); });
   if(sec==='murales') cargarWalls();
   window.scrollTo({top:0,behavior:'smooth'});
 }
@@ -154,14 +154,14 @@ function fmtFecha(f){
   try{ const d=new Date(f); return d.toLocaleString('es-MX',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}); }catch(e){ return String(f).slice(0,16).replace('T',' '); }
 }
 async function cargarPreguntas(){
-  const data=await api('/api/questions?wall='+encodeURIComponent(WALL));
+  const data=await api('/api/questions?wall='+encodeURIComponent(WALL)+'&owner='+encodeURIComponent(ME||''));
   $('wallTitle').textContent='Mural: '+((data.wall&&data.wall.name)||WALL);
   const box=$('qs'); box.innerHTML='';
   const qs=data.questions||[];
   if(!qs.length) box.innerHTML='<p class="small">Todavía no hay preguntas.</p>';
   qs.forEach(q=>{
     const div=document.createElement('div'); div.className='q';
-    const nameHtml=q.is_public?`<span class="name" onclick="abrirChat('${q.username}')">${escapeHtml(q.username)}</span>`:`<span class="anon" onclick="abrirChatPorPregunta(${q.id})">Anónimo</span>`;
+    const nameHtml=(q.is_public||q.revealed)?`<span class="name" onclick="abrirChat('${q.username}')">${escapeHtml(q.username)}</span>`:`<span class="anon" onclick="abrirChatPorPregunta(${q.id})">Anónimo</span>`;
     let html=nameHtml+` <span class="small">${fmtFecha(q.created_at)}</span><div style="margin-top:6px">${escapeHtml(q.text)}</div><div>${reactHtml('pregunta',q.reactions,q.id)}</div>`;
     if(q.answer){
       html+=(SHOW_BRAND?`<div class="zaynx">✨ ZAYNX ✨</div>`:'')+`<div style="margin-top:2px"><b>Respuesta:</b> ${escapeHtml(q.answer)}</div><div>${reactHtml('respuesta',q.answer_reactions,q.id)}</div>`;
